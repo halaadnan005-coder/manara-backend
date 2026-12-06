@@ -16,8 +16,14 @@ class Activity extends Model
         'level_difficulty',
         'mark',
     ];
+
     public function world()
-{
-    return $this->belongsTo(World::class, 'world_id');
-}
+    {
+        return $this->belongsTo(World::class, 'world_id');
+    }
+
+    public function questions()
+    {
+        return $this->hasMany(Question::class, 'activity_id');
+    }
 }

@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Child;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class UserManagementController extends Controller
 {
-    // Get total users and children
     public function statistics()
     {
         $totalUsers = User::count();
@@ -21,12 +22,10 @@ class UserManagementController extends Controller
         ]);
     }
 
-    // Display users with search and pagination
     public function index(Request $request)
     {
         $query = User::query();
 
-        // Search by name or email
         if ($request->filled('search')) {
             $search = $request->search;
 
@@ -36,7 +35,6 @@ class UserManagementController extends Controller
             });
         }
 
-        // Get 5 users per page
         $users = $query->select(
             'id',
             'name',
@@ -48,7 +46,66 @@ class UserManagementController extends Controller
         return response()->json($users);
     }
 
-    // Delete a user
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'parent',
+        ]);
+
+        return response()->json([
+            'message' => 'Parent account created successfully.',
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+            ],
+        ], 201);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user = User::where('role', 'parent')->findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => [
+                'required',
+                'email',
+                Rule::unique('users', 'email')->ignore($user->id),
+            ],
+            'password' => 'nullable|string|min:8|confirmed',
+        ]);
+
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+
+        if (!empty($validated['password'])) {
+            $user->password = Hash::make($validated['password']);
+        }
+
+        $user->save();
+
+        return response()->json([
+            'message' => 'Parent account updated successfully.',
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+            ],
+        ]);
+    }
+
     public function destroy($id)
     {
         $user = User::findOrFail($id);
