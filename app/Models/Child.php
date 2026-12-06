@@ -9,4 +9,12 @@ class Child extends Model
     protected $table = 'children';
 
     public $timestamps = false;
+
+    protected $fillable = [
+        'name',
+        'age',
+        'gender',
+        'parent_id',
+        'grade'
+    ];
 }
