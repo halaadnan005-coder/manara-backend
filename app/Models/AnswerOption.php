@@ -12,6 +12,12 @@ class AnswerOption extends Model
 
     public $timestamps = false;
 
+    protected $fillable = [
+        'id_question',
+        'option',
+        'is_correct',
+    ];
+
     public function question()
     {
         return $this->belongsTo(Question::class, 'id_question');

@@ -10,6 +10,19 @@ class Question extends Model
 
     public $timestamps = false;
 
+    protected $fillable = [
+        'activity_id',
+        'text',
+        'media',
+        'question_type',
+        'correct_answer',
+        'created_at',
+    ];
+
+    protected $casts = [
+        'created_at' => 'datetime',
+    ];
+
     public function activity()
     {
         return $this->belongsTo(Activity::class, 'activity_id');

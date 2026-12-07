@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\WorldManagementController;
+use App\Http\Controllers\Admin\QuestionBankController;
 use App\Http\Controllers\ChildController;
 use App\Http\Controllers\ChildProfileController;
 use App\Http\Controllers\ChildWorldController;
@@ -45,6 +46,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/admin/worlds/{id}', [WorldManagementController::class, 'update']);
         Route::patch('/admin/worlds/{id}/status', [WorldManagementController::class, 'toggleStatus']);
         Route::delete('/admin/worlds/{id}', [WorldManagementController::class, 'destroy']);
+
+        Route::get('/admin/questions/statistics', [QuestionBankController::class, 'statistics']);
+        Route::get('/admin/questions/export', [QuestionBankController::class, 'export']);
+        Route::post('/admin/questions/import', [QuestionBankController::class, 'import']);
+        Route::get('/admin/questions', [QuestionBankController::class, 'index']);
+        Route::post('/admin/questions', [QuestionBankController::class, 'store']);
+        Route::put('/admin/questions/{id}', [QuestionBankController::class, 'update']);
+        Route::delete('/admin/questions/{id}', [QuestionBankController::class, 'destroy']);
 
     });
 

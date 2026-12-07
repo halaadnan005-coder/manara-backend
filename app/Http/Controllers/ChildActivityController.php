@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Progress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ChildActivityController extends Controller
 {
@@ -57,18 +58,23 @@ class ChildActivityController extends Controller
                 'status' => $progress->status,
             ],
             'questions' => $activity->questions->map(function ($question) {
-                return [
-                    'id' => $question->id,
-                    'text' => $question->text,
-                    'media' => $question->media,
-                    'options' => $question->answerOptions->map(function ($option) {
+                $options = $question->question_type === 'true_false'
+                    ? ['صح', 'خطأ']
+                    : $question->answerOptions->map(function ($option) {
                         return [
                             'id_option' => $option->id_option,
                             'option' => $option->option,
                         ];
-                    }),
+                    })->values();
+
+                return [
+                    'id' => $question->id,
+                    'text' => $question->text,
+                    'media' => $question->media,
+                    'question_type' => $question->question_type,
+                    'options' => $options,
                 ];
-            }),
+            })->values(),
         ]);
     }
 
@@ -96,7 +102,6 @@ class ChildActivityController extends Controller
 
         $validated = $request->validate([
             'question_id' => 'required|integer|exists:questions,id',
-            'answer_option_id' => 'required|integer|exists:answer_options,id_option',
         ]);
 
         $question = $activity->questions->firstWhere('id', $validated['question_id']);
@@ -105,16 +110,32 @@ class ChildActivityController extends Controller
             return response()->json(['message' => 'Question does not belong to this activity.'], 422);
         }
 
-        $selectedOption = DB::table('answer_options')
-            ->where('id_option', $validated['answer_option_id'])
-            ->where('id_question', $question->id)
-            ->first();
+        if ($question->question_type === 'true_false') {
+            $validated = $request->validate([
+                'answer' => ['required', Rule::in(['صح', 'خطأ'])],
+            ]);
 
-        if (!$selectedOption) {
-            return response()->json(['message' => 'Answer option does not belong to this question.'], 422);
+            $childAnswer = $validated['answer'];
+            $isCorrect = $childAnswer === $question->correct_answer;
+        } else {
+            $validated = $request->validate([
+                'answer_option_id' => 'required|integer|exists:answer_options,id_option',
+            ]);
+
+            $selectedOption = DB::table('answer_options')
+                ->where('id_option', $validated['answer_option_id'])
+                ->where('id_question', $question->id)
+                ->first();
+
+            if (!$selectedOption) {
+                return response()->json(['message' => 'Answer option does not belong to this question.'], 422);
+            }
+
+            $childAnswer = (string) $validated['answer_option_id'];
+            $isCorrect = (bool) $selectedOption->is_correct;
         }
 
-        return DB::transaction(function () use ($childId, $activityId, $activity, $question, $selectedOption, $validated) {
+        return DB::transaction(function () use ($childId, $activityId, $activity, $question, $childAnswer, $isCorrect) {
 
             $previousAttempts = DB::table('question_attempts')
                 ->where('child_id', $childId)
@@ -122,12 +143,11 @@ class ChildActivityController extends Controller
                 ->count();
 
             $attemptNumber = $previousAttempts + 1;
-            $isCorrect = (bool) $selectedOption->is_correct;
 
             DB::table('question_attempts')->insert([
                 'child_id' => $childId,
                 'question_id' => $question->id,
-                'child_answer' => $validated['answer_option_id'],
+                'child_answer' => $childAnswer,
                 'is_correct' => $isCorrect,
                 'attempt_number' => $attemptNumber,
                 'answered_at' => now(),
